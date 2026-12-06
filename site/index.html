@@ -105,8 +105,8 @@
         <ol>
           <li>
             <strong>Extract.</strong> A rule-based extractor reads every document: a verb lexicon per relation
-            (active, passive and apposition forms), an alias table built from first mentions, and pronouns resolved by
-            recency with gender agreement. <span id="extraction-numbers"></span>
+            (active, passive and apposition forms), an alias table built from first mentions, and pronouns resolved to
+            the document's topic when it agrees in type and gender, otherwise by recency. <span id="extraction-numbers"></span>
           </li>
           <li>
             <strong>Graph.</strong> Each statement becomes a fact node with its relation, date, source document and
@@ -199,9 +199,13 @@
             questions outside those rules get no absence block.
           </li>
           <li>
-            The blocks are only as good as the graph. Every slot wrongly listed as not found, and most wrongly
-            disputed values, come from facts the extractor missed or attached to the wrong entity; the results above
-            give the measured rates, which for false absences exceed the 2% target.
+            The blocks are only as good as the graph: a slot wrongly listed as not found, or a wrongly disputed
+            value, comes from a fact the extractor missed or attached to the wrong entity. The results above give
+            the measured rates.
+          </li>
+          <li>
+            The disputed block may use at most 35% of the budget, so at the smallest budget (64 tokens) disputes are
+            left out to keep room for the facts that answer the question.
           </li>
           <li>
             Contradictions in the evaluation world are injected: an older source claims a different value. Real

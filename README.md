@@ -55,8 +55,8 @@ dates, oldest first.
    dated contradictions), plus 2,000 questions with exact gold support facts. A quarter of them are
    unanswerable.
 2. **Extract.** A deterministic rule-based extractor: a verb lexicon per relation (active, passive, fronted and
-   apposition forms), an alias table built from first mentions, and pronouns resolved by recency with gender
-   agreement. Its precision and recall are measured, because it is part of the system under test.
+   apposition forms), an alias table built from first mentions, and pronouns resolved to the document's topic
+   when it agrees in type and gender, otherwise by recency. Its precision and recall are measured, because it is part of the system under test.
 3. **Graph.** Each statement is a fact node in a `networkx.MultiDiGraph` with relation, date, source document and
    sentence, and a token cost: its YAML line length divided by four, the one estimator used everywhere.
 4. **Score.** A fact's prize is personalised PageRank from the question's entities (teleport 0.15), times the
@@ -78,57 +78,57 @@ Measured on the seed-1 world by `graphdiet bench --full --out results/mbb.json` 
 
 | Method | 64 | 128 | 256 | 512 | 1024 | 2048 |
 |---|---:|---:|---:|---:|---:|---:|
-| knapsack + blocks (ours) | 0.801 | 0.911 | 0.942 | 0.948 | 0.953 | 0.955 |
-| PCST (G-Retriever) | 0.801 | 0.905 | 0.945 | 0.949 | 0.953 | 0.955 |
-| top-k | 0.850 | 0.921 | 0.943 | 0.947 | 0.952 | 0.955 |
-| PPR threshold | 0.823 | 0.893 | 0.916 | 0.941 | 0.948 | 0.951 |
-| knapsack, plain walk (ablation) | 0.784 | 0.826 | 0.849 | 0.922 | 0.943 | 0.947 |
-| knapsack, no blocks (ablation) | 0.857 | 0.923 | 0.944 | 0.948 | 0.953 | 0.955 |
+| knapsack + blocks (ours) | 0.905 | 0.966 | 0.993 | 0.996 | 0.999 | 0.999 |
+| PCST (G-Retriever) | 0.846 | 0.953 | 0.995 | 0.997 | 0.999 | 0.999 |
+| top-k | 0.897 | 0.969 | 0.992 | 0.995 | 0.998 | 0.999 |
+| PPR threshold | 0.870 | 0.939 | 0.962 | 0.991 | 0.997 | 0.999 |
+| knapsack, plain walk (ablation) | 0.824 | 0.864 | 0.890 | 0.969 | 0.990 | 0.993 |
+| knapsack, no blocks (ablation) | 0.905 | 0.970 | 0.993 | 0.996 | 0.999 | 0.999 |
 
 **At 64 tokens, by question kind:**
 
 | Method | 1hop | 2hop | 3hop | comparison | temporal |
 |---|---:|---:|---:|---:|---:|
-| knapsack + blocks (ours) | 0.883 | 0.773 | 0.524 | 0.782 | 0.953 |
-| PCST (G-Retriever) | 0.933 | 0.857 | 0.591 | 0.491 | 0.955 |
-| top-k | 0.928 | 0.817 | 0.604 | 0.880 | 0.953 |
+| knapsack + blocks (ours) | 0.989 | 0.907 | 0.647 | 0.916 | 0.982 |
+| PCST (G-Retriever) | 0.992 | 0.929 | 0.631 | 0.493 | 0.983 |
+| top-k | 0.987 | 0.885 | 0.633 | 0.916 | 0.982 |
 
 **Negative context** (500 unanswerable questions; abstention support, false-absence rate on answerable questions in brackets):
 
 | Method | 64 | 128 | 256 | 512 | 1024 | 2048 |
 |---|---:|---:|---:|---:|---:|---:|
-| knapsack + not_found (ours) | 0.978 (0.054) | 0.978 (0.054) | 0.978 (0.054) | 0.978 (0.054) | 0.978 (0.054) | 0.978 (0.054) |
-| implicit absence | 0.988 (0.256) | 0.988 (0.129) | 0.988 (0.084) | 0.988 (0.077) | 0.988 (0.067) | 0.988 (0.066) |
+| knapsack + not_found (ours) | 1.000 (0.001) | 1.000 (0.001) | 1.000 (0.001) | 1.000 (0.001) | 1.000 (0.001) | 1.000 (0.001) |
+| implicit absence | 1.000 (0.203) | 1.000 (0.071) | 1.000 (0.021) | 1.000 (0.013) | 1.000 (0.003) | 1.000 (0.002) |
 
-Median `not_found` block: 11 tokens. Every one of the 57 slots wrongly reported absent comes from a fact the extractor missed or attached to the wrong entity.
+Median `not_found` block: 11 tokens. The one slot wrongly reported absent comes from a fact the extractor missed or attached to the wrong entity.
 
 **Disputed context** (208 injected contradictions on a question's chain; coverage, dispute precision in brackets):
 
 | Method | 64 | 128 | 256 | 512 | 1024 | 2048 |
 |---|---:|---:|---:|---:|---:|---:|
-| knapsack + disputed (ours) | 0.909 (0.758) | 0.971 (0.757) | 0.981 (0.758) | 0.981 (0.758) | 0.981 (0.758) | 0.981 (0.758) |
-| implicit conflict | 0.750 (0.766) | 0.928 (0.767) | 0.976 (0.762) | 0.981 (0.756) | 0.986 (0.750) | 0.986 (0.753) |
+| knapsack + disputed (ours) | 0.000 (1.000) | 0.938 (0.995) | 0.995 (0.995) | 1.000 (0.995) | 1.000 (0.995) | 1.000 (0.995) |
+| implicit conflict | 0.779 (0.994) | 0.947 (0.995) | 0.995 (0.996) | 0.995 (0.997) | 1.000 (0.998) | 1.000 (0.994) |
 
 Median `disputed` block: 32 tokens.
 
-Extraction against ground truth: precision 0.963, recall 0.963 (11598 statements). The documents that name a question's entities hold a median of 822 tokens; the whole corpus holds 216826.
+Extraction against ground truth: precision 0.9997, recall 0.9997 (11598 statements). The documents that name a question's entities hold a median of 822 tokens; the whole corpus holds 216826.
 <!-- results:end -->
 
 What the numbers say, plainly:
 
 - **The prize matters more than the selector.** The relation-biased walk is the largest single gain (compare the
   plain-walk ablation). With it, the knapsack and top-k are within each other's confidence intervals.
-- **The blocks cost budget.** With `not_found` and `disputed` reserved out of the budget, GraphDiet's default
-  context recovers fewer gold facts than top-k at the smallest budgets; the no-blocks ablation shows the selector
-  alone. The blocks are the price of telling the model what is missing or contested.
+- **The blocks are nearly free.** `not_found` costs nothing measurable. The disputed block may use at most 35% of
+  the budget and does not repeat facts it already states, so GraphDiet's full context matches the no-blocks
+  ablation at 64 tokens and trails it by a fraction of a point at 128. The price: at 64 tokens a dispute does not
+  fit in that share, so disputes are only shown from 128 tokens up.
 - **PCST is a trade-off.** The tree constraint helps 2-hop questions and hurts comparisons, whose two entities sit
   far apart in the graph.
-- **Negative context works when extraction does.** `not_found` names the missing slot for nearly every
-  unanswerable question, but its false-absence rate on answerable questions misses the 2% target: every false
-  absence traces to an extraction error. Treating silence as absence misfires far more often.
-- **Disputes are mostly already in the context.** At larger budgets the plain selection usually contains both
-  conflicting claims; the block's value is labelling them as a conflict, with dates, and surfacing them at small
-  budgets.
+- **Negative context works.** `not_found` names the missing slot for every unanswerable question, and its
+  false-absence rate on answerable questions stays well under the 2% target; the remaining case traces to an
+  extraction error. Treating silence as absence misfires far more often at small budgets.
+- **Disputes are mostly already in the context at larger budgets.** The plain selection then usually contains both
+  conflicting claims; the block's value is labelling them as a conflict, with source dates.
 
 ## Prior art and what is different
 

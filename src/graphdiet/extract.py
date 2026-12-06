@@ -5,8 +5,9 @@ Pipeline per document: read the dateline, split sentences, match a verb lexicon 
 
 * full names are canonical; their first mention registers aliases (surname, company root),
 * short names resolve through the document's aliases first, then the global alias table,
-* pronouns ("she", "he") and definite descriptions ("the company", "the firm") resolve by recency with
-  gender and type agreement.
+* pronouns ("she", "he") and definite descriptions ("the company", "the firm") resolve to the document's
+  topic (the person or company its title names) when it agrees in type and gender and has been mentioned,
+  otherwise to the most recent agreeing entity.
 
 The extractor is part of the system under evaluation, so :func:`evaluate` measures its precision and recall
 against the world's ground truth.
@@ -126,6 +127,7 @@ class ParsedDoc:
     id: str
     year: int
     sentences: list[tuple[str, str]]  # (sentence id, text)
+    title: str = ""
 
 
 def parse_doc(doc_id: str, text: str) -> ParsedDoc:
@@ -134,7 +136,8 @@ def parse_doc(doc_id: str, text: str) -> ParsedDoc:
     year = int(m.group(1)) if m else 0
     body = " ".join(line.strip() for line in lines[2:] if line.strip())
     parts = [s for s in _SENT_SPLIT.split(body) if s]
-    return ParsedDoc(doc_id, year, [(f"{doc_id}.s{i + 1}", s) for i, s in enumerate(parts)])
+    title = lines[0].strip() if lines else ""
+    return ParsedDoc(doc_id, year, [(f"{doc_id}.s{i + 1}", s) for i, s in enumerate(parts)], title)
 
 
 def read_docs(docs_dir: Path) -> list[ParsedDoc]:
@@ -166,13 +169,30 @@ def build_alias_table(docs: Iterable[ParsedDoc]) -> dict[str, set[str]]:
     return dict(table)
 
 
-class _DocState:
-    """Per-document linking state: local aliases and a recency list of (entity, kind)."""
+def doc_topic(title: str) -> tuple[str, str] | None:
+    """The person or company a document's title names, if any (its discourse topic)."""
+    for m in _NAME_SCAN.finditer(title):
+        name = m.group(0)
+        if _person_name(name):
+            return name, _PERSON
+        if _company_name(name):
+            return name, _COMPANY
+    return None
 
-    def __init__(self, global_aliases: dict[str, set[str]]) -> None:
+
+class _DocState:
+    """Per-document linking state: local aliases, the document topic and a recency list of entities."""
+
+    def __init__(self, global_aliases: dict[str, set[str]], topic: tuple[str, str] | None = None) -> None:
         self.aliases: dict[str, str] = {}
         self.recent: list[tuple[str, str]] = []
         self.global_aliases = global_aliases
+        self.topic = topic
+
+    def _agrees(self, name: str, kind: str, want_kind: str, gender: str | None) -> bool:
+        if kind != want_kind:
+            return False
+        return gender is None or lexicon.GENDER_OF_FIRST.get(name.split()[0]) == gender
 
     def register(self, name: str, kind: str) -> None:
         if kind == _PERSON:
@@ -184,15 +204,13 @@ class _DocState:
         self.recent.append((name, kind))
 
     def resolve_pronoun(self, mention: str) -> tuple[str, str] | None:
+        """Topic first (when it agrees and has been mentioned), then the most recent agreeing entity."""
         low = mention.lower()
-        if low in ("she", "he"):
-            gender = "f" if low == "she" else "m"
-            for name, kind in reversed(self.recent):
-                if kind == _PERSON and lexicon.GENDER_OF_FIRST.get(name.split()[0]) == gender:
-                    return name, kind
-            return None
+        want, gender = (_PERSON, "f" if low == "she" else "m") if low in ("she", "he") else (_COMPANY, None)
+        if self.topic and self.topic in self.recent and self._agrees(*self.topic, want, gender):
+            return self.topic
         for name, kind in reversed(self.recent):
-            if kind == _COMPANY:
+            if self._agrees(name, kind, want, gender):
                 return name, kind
         return None
 
@@ -248,7 +266,7 @@ def extract_sentence(text: str) -> list[tuple[str, re.Match[str]]]:
 
 
 def extract_doc(doc: ParsedDoc, global_aliases: dict[str, set[str]]) -> list[Triple]:
-    state = _DocState(global_aliases)
+    state = _DocState(global_aliases, doc_topic(doc.title))
     out: list[Triple] = []
     for sid, text in doc.sentences:
         for rel, m in extract_sentence(text):

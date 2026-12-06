@@ -124,12 +124,12 @@ def run(cfg: WorldConfig, command: str, progress: Progress | None = None) -> dic
     for qi, q in enumerate(answerable):
         problems: dict[bool, Problem] = {b: setup.scorer.score(q.text, biased=b) for b in (True, False)}
         absent = find_absent(kg, q.text)
-        disputed = render_slots(kg, dispute_slots(kg, q.text)) if MOONSHOT_DEFAULT else None
+        disputed = dispute_slots(kg, q.text) if MOONSHOT_DEFAULT else None
         for name, method, biased in RUNS:
             for budget in BUDGETS:
                 if name == OURS:
                     ctx = assemble(kg, problems[biased], method, budget, absent, disputed)
-                    ids = ctx.facts
+                    ids = ctx.evidence
                     wrong = [(e, sl) for e, sl in (x.rsplit(".", 1) for x in ctx.absent) if (e, sl) in held]
                     false_slots.update(wrong)
                     false_abs[budget].append(1.0 if wrong else 0.0)
@@ -283,8 +283,8 @@ def dispute_task(setup: Setup, say: Progress) -> dict[str, Any]:
         problem = setup.scorer.score(q.text)
         absent = find_absent(kg, q.text)
         for budget in BUDGETS:
-            ctx = assemble(kg, problem, OURS_METHOD, budget, absent, rendered)
-            shown = slots if ctx.disputed else {}
+            ctx = assemble(kg, problem, OURS_METHOD, budget, absent, slots)
+            shown = ctx.disputed_slots
             chosen = [kg.facts[i] for i in select(OURS_METHOD, problem, kg, budget)]
             implicit: dict[tuple[str, str], set[str]] = defaultdict(set)
             for g in chosen:

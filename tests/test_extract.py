@@ -97,3 +97,40 @@ def test_dateline_and_sentence_ids() -> None:
     )
     assert doc.year == 2021
     assert [sid for sid, _ in doc.sentences] == ["d9.s1", "d9.s2"]
+
+
+def test_document_topic_wins_over_a_more_recent_mention() -> None:
+    doc = ParsedDoc(
+        "d1",
+        2020,
+        [
+            ("d1.s1", "Ada Lin joined Corvex Labs in 2001."),
+            ("d1.s2", "Clara Moreau declined to comment."),
+            ("d1.s3", "She was born in Kelmora."),
+            ("d1.s4", "Analysts expect Brightline Systems to grow next year."),
+        ],
+        "Profile: Ada Lin",
+    )
+    got = {(t.subj, t.rel, t.obj) for t in extract_doc(doc, build_alias_table([doc]))}
+    assert ("Ada Lin", "born_in", "Kelmora") in got
+
+
+def test_company_topic_resolves_the_company() -> None:
+    doc = ParsedDoc(
+        "d2",
+        2020,
+        [
+            ("d2.s1", "Corvex Labs is based in Zandford."),
+            ("d2.s2", "Analysts expect Brightline Systems to grow next year."),
+            ("d2.s3", "The company makes the Nova X3."),
+        ],
+        "Profile: Corvex Labs",
+    )
+    got = {(t.subj, t.rel, t.obj) for t in extract_doc(doc, build_alias_table([doc]))}
+    assert ("Corvex Labs", "makes", "Nova X3") in got
+
+
+def test_topic_is_read_from_the_title() -> None:
+    assert parse_doc("d3", "Profile: Ada Lin\nPublished 2020\n\nAda Lin was born in Kelmora.").title == (
+        "Profile: Ada Lin"
+    )

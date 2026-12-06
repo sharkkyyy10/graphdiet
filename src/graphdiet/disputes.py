@@ -31,7 +31,10 @@ def short_name(kg: KnowledgeGraph, name: str) -> str:
     return name
 
 
-def dispute_slots(kg: KnowledgeGraph, question: str) -> dict[tuple[str, str], list[GFact]]:
+DisputeSlots = dict[tuple[str, str], list[GFact]]
+
+
+def dispute_slots(kg: KnowledgeGraph, question: str) -> DisputeSlots:
     """Functional (entity, slot) pairs on the question's chains that hold different values from different
     sources, with their claims ordered oldest first."""
     out: dict[tuple[str, str], list[GFact]] = {}

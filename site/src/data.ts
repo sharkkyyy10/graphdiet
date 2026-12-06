@@ -21,6 +21,7 @@ export interface DemoFact {
 }
 export interface Selection {
   facts: number[];
+  covered?: number[];
   tokens: number;
   absent: string[];
   disputed: Record<string, Array<Record<string, string | number>>>;

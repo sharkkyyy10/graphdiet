@@ -70,7 +70,8 @@ export function mountFigure(data: DemoData, motion: () => boolean): void {
     yaml.dataset.tokens = String(tokens(text));
     out.value = `${sel.tokens.toLocaleString("en-GB")} / ${budget.toLocaleString("en-GB")} tokens`;
     out.dataset.used = String(sel.tokens);
-    const chosen = new Set(sel.facts);
+    // facts stated as fact lines, plus facts the disputed block spells out in full
+    const chosen = new Set([...sel.facts, ...(sel.covered ?? [])]);
     goldList.replaceChildren(
       ...q.gold.map((g) => {
         const li = document.createElement("li");
@@ -93,10 +94,10 @@ export function mountFigure(data: DemoData, motion: () => boolean): void {
       goldList.append(li);
     }
     const found = q.gold.filter((g) => chosen.has(g)).length;
-    status.textContent = `${METHOD_LABEL[method] ?? method} selected ${sel.facts.length} facts; ${found} of ${
+    status.textContent = `${METHOD_LABEL[method] ?? method} selected ${chosen.size} facts; ${found} of ${
       q.gold.length + q.gold_missing
     } gold facts are in the context.`;
-    status.dataset.selected = String(sel.facts.length);
+    status.dataset.selected = String(chosen.size);
     view.show({ selected: chosen, gold: new Set(q.gold), seeds: new Set(q.entities) });
   }
 

@@ -118,7 +118,7 @@ def build(cfg: WorldConfig) -> dict[str, Any]:
         for m, per_budget in sels.items():
             selections[m] = {str(b): ctx for b, ctx in per_budget.items()}
             for ctx in per_budget.values():
-                used |= set(ctx["facts"])
+                used |= set(ctx["facts"]) | set(ctx["covered"])
         used |= set(gold_ids[q.id])
         questions.append(
             {

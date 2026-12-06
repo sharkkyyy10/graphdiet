@@ -77,9 +77,11 @@ function renderResults(mbb: Mbb): void {
   const ex = mbb.extraction;
   const exEl = document.querySelector<HTMLElement>("#extraction-numbers");
   if (ex && exEl) {
-    exEl.textContent = `On the evaluation world the rule-based extractor reaches precision ${fmt(
-      ex.precision ?? 0,
-    )} and recall ${fmt(ex.recall ?? 0)} (${ex.gold} statements); every method above works on this imperfect graph.`;
+    exEl.textContent = `On the evaluation world the rule-based extractor reaches precision ${(
+      ex.precision ?? 0
+    ).toFixed(
+      4,
+    )} and recall ${(ex.recall ?? 0).toFixed(4)} (${ex.gold} statements); every method above works on this extracted graph, not on the ground truth.`;
   }
 }
 

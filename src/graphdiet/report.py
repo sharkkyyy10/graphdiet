@@ -74,16 +74,26 @@ def results_markdown(doc: dict[str, Any]) -> str:
     for task in doc.get("tasks", []):
         if task["task"] == "unanswerable_abstention_support":
             wrong, missed = task["false_absence_slots"], task["false_absence_slots_missed_by_extraction"]
-            cause = "Every one" if wrong == missed else f"{missed}"
+            if wrong == 1:
+                cause_text = (
+                    "The one slot wrongly reported absent comes from a fact the extractor missed or "
+                    "attached to the wrong entity."
+                    if missed == 1
+                    else "One slot was wrongly reported absent."
+                )
+            else:
+                lead = "Every one" if wrong == missed else f"{missed}"
+                cause_text = (
+                    f"{lead} of the {wrong} slots wrongly reported absent comes from a fact the extractor "
+                    "missed or attached to the wrong entity."
+                )
             out += [
                 f"**Negative context** ({task['n_unanswerable']} unanswerable questions; abstention support, "
                 "false-absence rate on answerable questions in brackets):",
                 "",
                 *_table(task, "false_absence_rate"),
                 "",
-                f"Median `not_found` block: {task['absence_block_tokens_median']:g} tokens. "
-                f"{cause} of the {wrong} slots wrongly reported absent comes from a fact the extractor "
-                "missed or attached to the wrong entity.",
+                f"Median `not_found` block: {task['absence_block_tokens_median']:g} tokens. {cause_text}",
                 "",
             ]
         if task["task"] == "dispute_coverage":
@@ -99,7 +109,7 @@ def results_markdown(doc: dict[str, Any]) -> str:
     ex = doc["extraction"]
     ref = doc["reference"]
     out += [
-        f"Extraction against ground truth: precision {ex['precision']:.3f}, recall {ex['recall']:.3f} "
+        f"Extraction against ground truth: precision {ex['precision']:.4f}, recall {ex['recall']:.4f} "
         f"({ex['gold']} statements). The documents that name a question's entities hold a median of "
         f"{ref['full_documents_tokens_median']} tokens; the whole corpus holds {ref['corpus_tokens']}.",
     ]
