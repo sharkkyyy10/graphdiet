@@ -32,7 +32,8 @@ def check_schema(doc: dict) -> None:  # type: ignore[type-arg]
         for p in r["points"]:
             assert 0 <= p["ci_low"] <= p["quality"] <= p["ci_high"] <= 1
             assert 0 <= p["exact_support"] <= p["quality"] + 1e-9
-    assert "unanswerable_abstention_support" in {t["task"] for t in doc.get("tasks", [])}
+    tasks = {t["task"] for t in doc.get("tasks", [])}
+    assert {"unanswerable_abstention_support", "dispute_coverage"} <= tasks
     for task in doc.get("tasks", []):
         for k in ("task", "quality_metric", "budget_unit", "runs"):
             assert k in task

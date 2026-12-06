@@ -17,14 +17,16 @@ from typing import Any
 
 from graphdiet import mbb
 from graphdiet.absence import find_absent
+from graphdiet.config import MOONSHOT_DEFAULT
 from graphdiet.context import assemble
+from graphdiet.disputes import dispute_slots, render_slots
 from graphdiet.extract import build_alias_table, extract, read_docs
 from graphdiet.extract import evaluate as evaluate_extraction
 from graphdiet.graph import KnowledgeGraph
 from graphdiet.score import Problem, Scorer
 from graphdiet.select import select
-from graphdiet.serialize import render_absence, tokens
-from graphdiet.world import SLOTS, Question, World, WorldConfig, generate
+from graphdiet.serialize import render_absence, render_disputes, tokens
+from graphdiet.world import FUNCTIONAL_SLOTS, SLOTS, Question, World, WorldConfig, generate
 
 BUDGETS = (64, 128, 256, 512, 1024, 2048)
 SEED = 1
@@ -38,6 +40,7 @@ RUNS: tuple[tuple[str, str, bool], ...] = (
     ("baseline:topk", "topk", True),
     ("baseline:ppr_threshold", "ppr_threshold", True),
     ("ablation:knapsack_plain_walk", "knapsack", False),
+    ("ablation:knapsack_without_blocks", "knapsack", True),
 )
 
 
@@ -121,10 +124,11 @@ def run(cfg: WorldConfig, command: str, progress: Progress | None = None) -> dic
     for qi, q in enumerate(answerable):
         problems: dict[bool, Problem] = {b: setup.scorer.score(q.text, biased=b) for b in (True, False)}
         absent = find_absent(kg, q.text)
+        disputed = render_slots(kg, dispute_slots(kg, q.text)) if MOONSHOT_DEFAULT else None
         for name, method, biased in RUNS:
             for budget in BUDGETS:
                 if name == OURS:
-                    ctx = assemble(kg, problems[biased], method, budget, absent)
+                    ctx = assemble(kg, problems[biased], method, budget, absent, disputed)
                     ids = ctx.facts
                     wrong = [(e, sl) for e, sl in (x.rsplit(".", 1) for x in ctx.absent) if (e, sl) in held]
                     false_slots.update(wrong)
@@ -191,6 +195,7 @@ def run(cfg: WorldConfig, command: str, progress: Progress | None = None) -> dic
         "n_unanswerable": len(unanswerable),
         "n_answerable": len(answerable),
     }
+    disputes_task = dispute_task(setup, say)
     breakdown = {
         name: {
             str(b): {k: round(statistics.fmean(v), 4) for k, v in sorted(by_kind[name][b].items())}
@@ -209,7 +214,8 @@ def run(cfg: WorldConfig, command: str, progress: Progress | None = None) -> dic
             "corpus_tokens": sum(setup.doc_tokens.values()),
         },
         "world": {"entities": len(world.entities), "facts": len(world.facts), "seed": cfg.seed},
-        "tasks": [abstention],
+        "tasks": [abstention, disputes_task],
+        "moonshot_default": MOONSHOT_DEFAULT,
     }
     say(f"done in {time.time() - t0:.0f}s")
     return mbb.document(
@@ -220,3 +226,114 @@ def run(cfg: WorldConfig, command: str, progress: Progress | None = None) -> dic
         command=command,
         extra=extra,
     )
+
+
+def world_contradictions(world: World) -> dict[tuple[str, str], tuple[str, str]]:
+    """(entity, slot) -> (true value, stale value) for every injected contradiction."""
+    out: dict[tuple[str, str], tuple[str, str]] = {}
+    for s in world.facts:
+        if not s.stale or s.conflict_of is None:
+            continue
+        t = world.facts[s.conflict_of]
+        for slot, (rel, side) in SLOTS.items():
+            if rel == t.rel and slot in FUNCTIONAL_SLOTS:
+                ent = t.subj if side == "subj" else t.obj
+                other = s.subj if side == "subj" else s.obj
+                if ent == other:
+                    out[(ent, slot)] = (
+                        t.obj if side == "subj" else t.subj,
+                        s.obj if side == "subj" else s.subj,
+                    )
+    return out
+
+
+def truth_visits(world: World, index: dict[tuple[str, str], list[str]], q: Question) -> set[tuple[str, str]]:
+    """(entity, slot) pairs a question's chains visit when followed through the true facts."""
+    seen: set[tuple[str, str]] = set()
+    for start, slots in q.chains:
+        frontier = [start]
+        for slot in slots:
+            nxt: list[str] = []
+            for e in frontier:
+                seen.add((e, slot))
+                nxt += index.get((e, slot), [])
+            frontier = nxt
+    return seen
+
+
+def dispute_task(setup: Setup, say: Progress) -> dict[str, Any]:
+    kg, world = setup.kg, setup.world
+    contradictions = world_contradictions(world)
+    index: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for f in world.true_facts():
+        for slot, (rel, side) in SLOTS.items():
+            if f.rel == rel:
+                index[(f.subj if side == "subj" else f.obj, slot)].append(f.obj if side == "subj" else f.subj)
+    covered: dict[str, dict[int, list[float]]] = defaultdict(lambda: defaultdict(list))
+    emitted: dict[str, dict[int, list[float]]] = defaultdict(lambda: defaultdict(list))
+    block_tokens: list[int] = []
+    for q in world.questions:
+        relevant = [k for k in sorted(truth_visits(world, index, q)) if k in contradictions]
+        slots = dispute_slots(kg, q.text)
+        rendered = render_slots(kg, slots)
+        if rendered:
+            block_tokens.append(tokens(render_disputes(rendered)))
+        if not relevant and not slots:
+            continue
+        problem = setup.scorer.score(q.text)
+        absent = find_absent(kg, q.text)
+        for budget in BUDGETS:
+            ctx = assemble(kg, problem, OURS_METHOD, budget, absent, rendered)
+            shown = slots if ctx.disputed else {}
+            chosen = [kg.facts[i] for i in select(OURS_METHOD, problem, kg, budget)]
+            implicit: dict[tuple[str, str], set[str]] = defaultdict(set)
+            for g in chosen:
+                for slot, (rel, side) in SLOTS.items():
+                    if g.rel == rel and slot in FUNCTIONAL_SLOTS:
+                        implicit[(g.subj if side == "subj" else g.obj, slot)].add(
+                            g.obj if side == "subj" else g.subj
+                        )
+            for key in relevant:
+                values = set(contradictions[key])
+                got = {(g.obj if SLOTS[key[1]][1] == "subj" else g.subj) for g in shown.get(key, [])}
+                covered["ours"][budget].append(1.0 if values <= got else 0.0)
+                covered["implicit"][budget].append(1.0 if values <= implicit.get(key, set()) else 0.0)
+            for key in shown:
+                emitted["ours"][budget].append(1.0 if key in contradictions else 0.0)
+            for key, vals in implicit.items():
+                if len(vals) >= 2:
+                    emitted["implicit"][budget].append(1.0 if key in contradictions else 0.0)
+    say("dispute task done")
+
+    def precision(name: str) -> dict[int, float]:
+        return {b: statistics.fmean(emitted[name][b]) if emitted[name][b] else 1.0 for b in BUDGETS}
+
+    n_relevant = len(covered["ours"][BUDGETS[0]])
+    return {
+        "task": "dispute_coverage",
+        "title": "Disputed context on contradicted facts",
+        "description": (
+            f"Share of the {n_relevant} injected contradictions on a question's chain whose context shows "
+            "both conflicting values. The baseline counts a contradiction as surfaced when the plain "
+            "selection happens to contain both claims. dispute_precision is the share of surfaced "
+            "disputes that are real contradictions rather than extraction errors."
+        ),
+        "quality_metric": "dispute_coverage",
+        "y_label": "Dispute coverage",
+        "budget_unit": "tokens",
+        "runs": [
+            {
+                "method": "graphdiet:knapsack+disputes",
+                "points": _points(covered["ours"], SEED * 30_000, {"dispute_precision": precision("ours")}),
+            },
+            {
+                "method": "baseline:implicit_conflict",
+                "points": _points(
+                    covered["implicit"], SEED * 30_000 + 100, {"dispute_precision": precision("implicit")}
+                ),
+            },
+        ],
+        "dispute_block_tokens_median": statistics.median(block_tokens) if block_tokens else 0,
+        "n_contradictions_relevant": n_relevant,
+        "n_injected": len(contradictions),
+    }

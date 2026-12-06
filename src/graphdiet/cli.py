@@ -81,13 +81,17 @@ def ask(
     question: Annotated[str, typer.Argument(help="The question.")],
     budget: Annotated[int, typer.Option(help="Token budget for the context.")] = 256,
     method: Annotated[str, typer.Option(help="topk, ppr_threshold, knapsack or pcst.")] = "knapsack",
+    disputes: Annotated[
+        bool | None,
+        typer.Option("--disputes/--no-disputes", help="Show the disputed block (default: MOONSHOT)."),
+    ] = None,
 ) -> None:
     """Print the evidence subgraph for a question as compact YAML."""
     from graphdiet.context import make_context
     from graphdiet.score import Scorer
 
     kg = KnowledgeGraph.load(graph)
-    ctx = make_context(Scorer(kg), kg, question, method, budget)
+    ctx = make_context(Scorer(kg), kg, question, method, budget, disputes=disputes)
     typer.echo(ctx.yaml, nl=False)
     typer.echo(f"# {ctx.tokens}/{budget} tokens, {len(ctx.facts)} facts, method {method}", err=True)
 

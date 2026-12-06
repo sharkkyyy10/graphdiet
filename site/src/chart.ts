@@ -3,11 +3,20 @@ import type { MbbRun, MbbTask } from "./data";
 const SVG = "http://www.w3.org/2000/svg";
 
 export const RUN_STYLE: Record<string, { label: string; color: string; dash?: string }> = {
-  "graphdiet:knapsack": { label: "knapsack (ours)", color: "#2F7D5B" },
+  "graphdiet:knapsack": { label: "knapsack + blocks (ours)", color: "#2F7D5B" },
   "baseline:pcst_gretriever": { label: "PCST (G-Retriever)", color: "#B5552B" },
   "baseline:topk": { label: "top-k", color: "#2F5F98" },
   "baseline:ppr_threshold": { label: "PPR threshold", color: "#6A6F76" },
   "ablation:knapsack_plain_walk": { label: "knapsack, plain walk (ablation)", color: "#2F7D5B", dash: "5 4" },
+  "ablation:knapsack_without_blocks": {
+    label: "knapsack, no blocks (ablation)",
+    color: "#2F7D5B",
+    dash: "1 3",
+  },
+  "graphdiet:knapsack+absence": { label: "knapsack + not_found (ours)", color: "#2F7D5B" },
+  "baseline:implicit_absence": { label: "implicit absence", color: "#6A6F76" },
+  "graphdiet:knapsack+disputes": { label: "knapsack + disputed (ours)", color: "#2F7D5B" },
+  "baseline:implicit_conflict": { label: "implicit conflict", color: "#6A6F76" },
 };
 
 export function styleOf(method: string): { label: string; color: string; dash?: string } {

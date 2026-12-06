@@ -75,12 +75,21 @@ test("an unanswerable question shows what is not found", async ({ page }) => {
   await expect(page.getByTestId("yaml")).toContainText("not_found: [");
 });
 
+test("a contradicted fact shows both claims in the disputed block", async ({ page }) => {
+  await ready(page);
+  await page.getByTestId("question").selectOption({ index: 0 });
+  await page.locator("input[name=method][value=knapsack]").check();
+  await page.getByTestId("budget").fill("2");
+  await expect(page.getByTestId("yaml")).toContainText("disputed:");
+  await expect(page.getByTestId("yaml")).toContainText("{value: ");
+});
+
 test("results chart is drawn from mbb.json", async ({ page }) => {
   await ready(page);
   await expect(
     page.locator("#results-body svg polyline[data-method='graphdiet:knapsack']").first(),
   ).toBeVisible();
-  await expect(page.locator("#results-body table").first()).toContainText("knapsack (ours)");
+  await expect(page.locator("#results-body table").first()).toContainText("knapsack + blocks (ours)");
 });
 
 test("axe finds no serious or critical violations", async ({ page }) => {

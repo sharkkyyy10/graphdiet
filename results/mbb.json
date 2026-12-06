@@ -11,35 +11,35 @@
       "points": [
         {
           "budget": 64,
-          "quality": 0.8551,
-          "ci_low": 0.841,
-          "ci_high": 0.8704,
+          "quality": 0.8007,
+          "ci_low": 0.7845,
+          "ci_high": 0.8181,
           "n": 1500,
-          "exact_support": 0.7627
+          "exact_support": 0.6993
         },
         {
           "budget": 128,
-          "quality": 0.9226,
-          "ci_low": 0.9112,
-          "ci_high": 0.9346,
+          "quality": 0.9111,
+          "ci_low": 0.8984,
+          "ci_high": 0.9244,
           "n": 1500,
-          "exact_support": 0.876
+          "exact_support": 0.8587
         },
         {
           "budget": 256,
-          "quality": 0.9438,
-          "ci_low": 0.9331,
-          "ci_high": 0.954,
+          "quality": 0.9421,
+          "ci_low": 0.9311,
+          "ci_high": 0.9521,
           "n": 1500,
-          "exact_support": 0.9173
+          "exact_support": 0.9133
         },
         {
           "budget": 512,
-          "quality": 0.948,
-          "ci_low": 0.9381,
-          "ci_high": 0.9576,
+          "quality": 0.9476,
+          "ci_low": 0.9376,
+          "ci_high": 0.957,
           "n": 1500,
-          "exact_support": 0.9273
+          "exact_support": 0.926
         },
         {
           "budget": 1024,
@@ -270,6 +270,59 @@
           "exact_support": 0.9187
         }
       ]
+    },
+    {
+      "method": "ablation:knapsack_without_blocks",
+      "points": [
+        {
+          "budget": 64,
+          "quality": 0.857,
+          "ci_low": 0.8421,
+          "ci_high": 0.8701,
+          "n": 1500,
+          "exact_support": 0.7633
+        },
+        {
+          "budget": 128,
+          "quality": 0.9228,
+          "ci_low": 0.9117,
+          "ci_high": 0.934,
+          "n": 1500,
+          "exact_support": 0.8753
+        },
+        {
+          "budget": 256,
+          "quality": 0.9436,
+          "ci_low": 0.9324,
+          "ci_high": 0.9537,
+          "n": 1500,
+          "exact_support": 0.9167
+        },
+        {
+          "budget": 512,
+          "quality": 0.9482,
+          "ci_low": 0.9373,
+          "ci_high": 0.9579,
+          "n": 1500,
+          "exact_support": 0.9273
+        },
+        {
+          "budget": 1024,
+          "quality": 0.9527,
+          "ci_low": 0.9432,
+          "ci_high": 0.9618,
+          "n": 1500,
+          "exact_support": 0.9327
+        },
+        {
+          "budget": 2048,
+          "quality": 0.9546,
+          "ci_low": 0.9444,
+          "ci_high": 0.9637,
+          "n": 1500,
+          "exact_support": 0.934
+        }
+      ]
     }
   ],
   "environment": {
@@ -285,30 +338,30 @@
   "breakdown_by_kind": {
     "graphdiet:knapsack": {
       "64": {
-        "1hop": 0.9307,
-        "2hop": 0.8347,
-        "3hop": 0.6074,
-        "comparison": 0.88,
+        "1hop": 0.8827,
+        "2hop": 0.7733,
+        "3hop": 0.5244,
+        "comparison": 0.7822,
         "temporal": 0.9533
       },
       "128": {
-        "1hop": 0.9387,
-        "2hop": 0.9147,
-        "3hop": 0.8326,
-        "comparison": 0.9333,
+        "1hop": 0.936,
+        "2hop": 0.9027,
+        "3hop": 0.7941,
+        "comparison": 0.92,
         "temporal": 0.9717
       },
       "256": {
         "1hop": 0.9387,
-        "2hop": 0.9347,
-        "3hop": 0.9052,
+        "2hop": 0.9333,
+        "3hop": 0.8963,
         "comparison": 0.9689,
         "temporal": 0.9717
       },
       "512": {
         "1hop": 0.9387,
         "2hop": 0.9373,
-        "3hop": 0.9289,
+        "3hop": 0.9259,
         "comparison": 0.9689,
         "temporal": 0.9717
       },
@@ -502,6 +555,50 @@
         "comparison": 0.9689,
         "temporal": 0.9717
       }
+    },
+    "ablation:knapsack_without_blocks": {
+      "64": {
+        "1hop": 0.9307,
+        "2hop": 0.836,
+        "3hop": 0.6178,
+        "comparison": 0.88,
+        "temporal": 0.9533
+      },
+      "128": {
+        "1hop": 0.9387,
+        "2hop": 0.9147,
+        "3hop": 0.8341,
+        "comparison": 0.9333,
+        "temporal": 0.9717
+      },
+      "256": {
+        "1hop": 0.9387,
+        "2hop": 0.9347,
+        "3hop": 0.9037,
+        "comparison": 0.9689,
+        "temporal": 0.9717
+      },
+      "512": {
+        "1hop": 0.9387,
+        "2hop": 0.9373,
+        "3hop": 0.9304,
+        "comparison": 0.9689,
+        "temporal": 0.9717
+      },
+      "1024": {
+        "1hop": 0.9387,
+        "2hop": 0.9453,
+        "3hop": 0.9467,
+        "comparison": 0.9689,
+        "temporal": 0.9717
+      },
+      "2048": {
+        "1hop": 0.9387,
+        "2hop": 0.9467,
+        "3hop": 0.957,
+        "comparison": 0.9689,
+        "temporal": 0.9717
+      }
     }
   },
   "extraction": {
@@ -643,6 +740,126 @@
       "false_absence_slots_missed_by_extraction": 57,
       "n_unanswerable": 500,
       "n_answerable": 1500
+    },
+    {
+      "task": "dispute_coverage",
+      "title": "Disputed context on contradicted facts",
+      "description": "Share of the 208 injected contradictions on a question's chain whose context shows both conflicting values. The baseline counts a contradiction as surfaced when the plain selection happens to contain both claims. dispute_precision is the share of surfaced disputes that are real contradictions rather than extraction errors.",
+      "quality_metric": "dispute_coverage",
+      "y_label": "Dispute coverage",
+      "budget_unit": "tokens",
+      "runs": [
+        {
+          "method": "graphdiet:knapsack+disputes",
+          "points": [
+            {
+              "budget": 64,
+              "quality": 0.9087,
+              "ci_low": 0.8702,
+              "ci_high": 0.9471,
+              "n": 208,
+              "dispute_precision": 0.7578
+            },
+            {
+              "budget": 128,
+              "quality": 0.9712,
+              "ci_low": 0.9471,
+              "ci_high": 0.9904,
+              "n": 208,
+              "dispute_precision": 0.7571
+            },
+            {
+              "budget": 256,
+              "quality": 0.9808,
+              "ci_low": 0.9615,
+              "ci_high": 0.9952,
+              "n": 208,
+              "dispute_precision": 0.7579
+            },
+            {
+              "budget": 512,
+              "quality": 0.9808,
+              "ci_low": 0.9615,
+              "ci_high": 0.9952,
+              "n": 208,
+              "dispute_precision": 0.7579
+            },
+            {
+              "budget": 1024,
+              "quality": 0.9808,
+              "ci_low": 0.9615,
+              "ci_high": 0.9952,
+              "n": 208,
+              "dispute_precision": 0.7579
+            },
+            {
+              "budget": 2048,
+              "quality": 0.9808,
+              "ci_low": 0.9615,
+              "ci_high": 0.9952,
+              "n": 208,
+              "dispute_precision": 0.7579
+            }
+          ]
+        },
+        {
+          "method": "baseline:implicit_conflict",
+          "points": [
+            {
+              "budget": 64,
+              "quality": 0.75,
+              "ci_low": 0.697,
+              "ci_high": 0.8029,
+              "n": 208,
+              "dispute_precision": 0.7656
+            },
+            {
+              "budget": 128,
+              "quality": 0.9279,
+              "ci_low": 0.8942,
+              "ci_high": 0.9615,
+              "n": 208,
+              "dispute_precision": 0.7673
+            },
+            {
+              "budget": 256,
+              "quality": 0.976,
+              "ci_low": 0.9567,
+              "ci_high": 0.9952,
+              "n": 208,
+              "dispute_precision": 0.7616
+            },
+            {
+              "budget": 512,
+              "quality": 0.9808,
+              "ci_low": 0.9615,
+              "ci_high": 0.9952,
+              "n": 208,
+              "dispute_precision": 0.7564
+            },
+            {
+              "budget": 1024,
+              "quality": 0.9856,
+              "ci_low": 0.9663,
+              "ci_high": 1.0,
+              "n": 208,
+              "dispute_precision": 0.7495
+            },
+            {
+              "budget": 2048,
+              "quality": 0.9856,
+              "ci_low": 0.9663,
+              "ci_high": 1.0,
+              "n": 208,
+              "dispute_precision": 0.7531
+            }
+          ]
+        }
+      ],
+      "dispute_block_tokens_median": 32,
+      "n_contradictions_relevant": 208,
+      "n_injected": 388
     }
-  ]
+  ],
+  "moonshot_default": true
 }

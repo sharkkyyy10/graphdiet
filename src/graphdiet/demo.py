@@ -25,7 +25,15 @@ from graphdiet.world import Question, WorldConfig
 
 N_NODES = 300
 N_QUESTIONS = 12
-SHOWCASE_MIX = {"2hop": 3, "3hop": 3, "comparison": 2, "temporal": 2, "1hop": 1, "unanswerable": 1}
+SHOWCASE_MIX = {
+    "disputed": 1,
+    "2hop": 2,
+    "3hop": 3,
+    "comparison": 2,
+    "temporal": 2,
+    "1hop": 1,
+    "unanswerable": 1,
+}
 
 
 def _layout(n: int, edges: list[tuple[int, int]], seed: int, iterations: int = 400) -> np.ndarray:
@@ -62,7 +70,8 @@ def _pick_questions(setup: Setup) -> list[tuple[Question, dict[str, dict[int, di
         sels = {m: {b: build_context(setup.scorer, setup.kg, q.text, m, b) for b in BUDGETS} for m in METHODS}
         a, c = set(sels["topk"][128]["facts"]), set(sels["pcst"][128]["facts"])
         divergence = 1.0 - len(a & c) / max(1, len(a | c))
-        by_kind[q.kind].append((divergence, q, sels))
+        bucket = "disputed" if sels["knapsack"][256]["disputed"] and q.answerable else q.kind
+        by_kind[bucket].append((divergence, q, sels))
     picked: list[tuple[Question, dict[str, dict[int, dict[str, Any]]]]] = []
     for kind, n in SHOWCASE_MIX.items():
         ranked = sorted(by_kind[kind], key=lambda t: (-t[0], int(t[1].id[1:])))
@@ -154,5 +163,5 @@ def build(cfg: WorldConfig) -> dict[str, Any]:
 def write(cfg: WorldConfig, out: Path) -> dict[str, Any]:
     data = build(cfg)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
+    out.write_text(json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8")
     return data
