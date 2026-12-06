@@ -1,0 +1,68 @@
+{
+  "mbb_version": 1,
+  "protocol": "graphdiet",
+  "protocol_version": "0.1.0",
+  "task": "bootstrap_fixture",
+  "quality_metric": "fixture_support",
+  "budget_unit": "tokens",
+  "runs": [
+    {
+      "method": "bootstrap:all",
+      "points": [
+        {
+          "budget": 64,
+          "quality": 0.5,
+          "ci_low": 0.0,
+          "ci_high": 1.0,
+          "n": 2
+        },
+        {
+          "budget": 128,
+          "quality": 0.5,
+          "ci_low": 0.0,
+          "ci_high": 1.0,
+          "n": 4
+        },
+        {
+          "budget": 256,
+          "quality": 0.5,
+          "ci_low": 0.1667,
+          "ci_high": 0.8333,
+          "n": 6
+        }
+      ]
+    },
+    {
+      "method": "baseline:first_half",
+      "points": [
+        {
+          "budget": 64,
+          "quality": 0.5,
+          "ci_low": 0.0,
+          "ci_high": 1.0,
+          "n": 2
+        },
+        {
+          "budget": 128,
+          "quality": 0.6667,
+          "ci_low": 0.0,
+          "ci_high": 1.0,
+          "n": 3
+        },
+        {
+          "budget": 256,
+          "quality": 0.6667,
+          "ci_low": 0.0,
+          "ci_high": 1.0,
+          "n": 3
+        }
+      ]
+    }
+  ],
+  "environment": {
+    "python": "3.14.8",
+    "platform": "linux-x86_64",
+    "seed": 1
+  },
+  "generated_by": "graphdiet bench --full --out results/mbb.json"
+}

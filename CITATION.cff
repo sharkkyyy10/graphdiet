@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use GraphDiet, please cite it as below."
+title: "GraphDiet: context selection as an optimisation problem"
+abstract: "Selects the best evidence subgraph under a token budget, and tells the model what was searched for but is absent or disputed."
+authors:
+  - alias: sharkkyyy10
+version: 0.1.0
+date-released: 2026-12-06
+license: MIT
+repository-code: "https://github.com/sharkkyyy10/graphdiet"
+url: "https://github.com/sharkkyyy10/graphdiet"
+keywords:
+  - retrieval
+  - knowledge graphs
+  - context selection
+  - prize-collecting Steiner tree
+  - meaning budget
