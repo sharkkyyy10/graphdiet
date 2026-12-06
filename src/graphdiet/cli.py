@@ -8,7 +8,9 @@ from typing import Annotated
 import typer
 
 from graphdiet import mbb
-from graphdiet.world import WorldConfig, fact_counts, generate, question_counts
+from graphdiet.extract import evaluate, extract, read_docs
+from graphdiet.graph import KnowledgeGraph
+from graphdiet.world import World, WorldConfig, fact_counts, generate, question_counts
 
 app = typer.Typer(
     add_completion=False, no_args_is_help=True, help="Feed the model the subgraph, not the library."
@@ -28,6 +30,26 @@ def world(
     typer.echo(f"{len(w.entities)} entities, {len(w.facts)} facts, {len(w.docs)} docs -> {out}")
     typer.echo(f"relations: {fact_counts(w)}")
     typer.echo(f"questions: {question_counts(w)}")
+
+
+@app.command()
+def build(
+    docs: Annotated[Path, typer.Argument(help="Folder of .txt documents.")],
+    out: Annotated[Path, typer.Option(help="Where to write the graph.")] = Path("data/graph.pkl"),
+) -> None:
+    """Extract triples from documents and build the knowledge graph."""
+    from graphdiet.extract import build_alias_table
+
+    parsed = read_docs(docs)
+    triples = extract(parsed)
+    kg = KnowledgeGraph.from_triples(triples, build_alias_table(parsed))
+    kg.save(out)
+    typer.echo(f"{len(parsed)} docs -> {kg.stats()} -> {out}")
+    truth = docs.parent / "world.json"
+    if truth.exists():
+        w = World.load(truth)
+        score = evaluate(((sid, f.key, f.date) for f in w.facts for sid in f.src), triples)
+        typer.echo(f"extraction vs ground truth: {score.as_dict()}")
 
 
 @app.command()
