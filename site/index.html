@@ -10,7 +10,7 @@
     <title>GraphDiet: feed the model the subgraph, not the library</title>
     <meta
       name="description"
-      content="GraphDiet selects the best evidence subgraph under a token budget, and tells the model what it searched for but could not find."
+      content="GraphDiet selects the best evidence subgraph under a token budget, cites every fact, and tells the model what it searched for but could not find."
     />
     <meta name="theme-color" content="#FBFAF6" />
     <meta property="og:type" content="website" />
@@ -32,17 +32,214 @@
         <p class="kicker">Meaning Budget Lab · GraphDiet</p>
         <h1>Feed the model the subgraph, not the library.</h1>
         <p class="claim">
-          GraphDiet picks the evidence subgraph that best answers a question under a strict token budget, cites every
-          fact, and states what it looked for but could not find.
+          GraphDiet picks the evidence subgraph that best supports a question under a strict token budget, cites the
+          source sentence of every fact, and states what it looked for but could not find.
         </p>
       </header>
+
       <section id="figure" aria-labelledby="figure-title">
-        <h2 id="figure-title">Budget</h2>
-        <label for="budget">Token budget</label>
-        <input id="budget" type="range" min="0" max="5" step="1" value="2" />
-        <output id="budget-out" for="budget" data-testid="token-count">256 tokens</output>
+        <h2 id="figure-title">See the selection</h2>
+        <p>
+          Grey: a 300-entity slice of the evaluation graph. Pick a question, a selector and a budget; the facts that
+          enter the model's context light up, and gold facts are drawn in rust.
+        </p>
+        <div class="controls">
+          <label for="question">Question</label>
+          <select id="question" data-testid="question"></select>
+          <fieldset>
+            <legend>Selector</legend>
+            <div id="methods" class="methods" data-testid="methods"></div>
+          </fieldset>
+          <label for="budget">Token budget</label>
+          <div class="budget">
+            <input id="budget" type="range" min="0" max="5" step="1" value="2" data-testid="budget" />
+            <output id="budget-out" for="budget" data-testid="token-count"></output>
+          </div>
+        </div>
+        <div class="figure-grid">
+          <canvas id="graph" aria-label="Demo knowledge graph with the selected subgraph highlighted" role="img"></canvas>
+          <div class="side">
+            <h3>Context sent to the model</h3>
+            <pre id="yaml" data-testid="yaml"></pre>
+            <h3>Gold support facts</h3>
+            <ul id="gold" class="gold" data-testid="gold"></ul>
+          </div>
+        </div>
+        <p id="figure-status" class="status" role="status" data-testid="figure-status">Loading the figure…</p>
+      </section>
+
+      <section id="abstract" aria-labelledby="abstract-title">
+        <h2 id="abstract-title">Abstract</h2>
+        <p>
+          Retrieval usually hands a model the top-k chunks and hopes the answer is among them. GraphDiet treats context
+          as an optimisation problem instead. Documents become a knowledge graph once, offline. At question time every
+          fact gets a prize from a relation-biased personalised PageRank, and a selector chooses the facts that collect
+          the most prize without exceeding a token budget. The result is compact YAML in which every fact carries its
+          source sentence. GraphDiet also appends what it searched for and did not find, and the claims that disagree,
+          so the model need not guess. All numbers on this page are measured on a seeded synthetic world with exact
+          ground truth.
+        </p>
+      </section>
+
+      <section id="method" aria-labelledby="method-title">
+        <h2 id="method-title">Method</h2>
+        <figure class="diagram">
+          <svg viewBox="0 0 640 120" role="img" aria-labelledby="pipeline-title">
+            <title id="pipeline-title">Pipeline: documents, extraction, graph, scoring, selection, YAML context</title>
+            <g class="box"><rect x="4" y="34" width="92" height="52" rx="6" /><text x="50" y="65">documents</text></g>
+            <g class="box"><rect x="112" y="34" width="92" height="52" rx="6" /><text x="158" y="65">extract</text></g>
+            <g class="box"><rect x="220" y="34" width="92" height="52" rx="6" /><text x="266" y="65">graph</text></g>
+            <g class="box accent"><rect x="328" y="34" width="92" height="52" rx="6" /><text x="374" y="65">score</text></g>
+            <g class="box accent"><rect x="436" y="34" width="92" height="52" rx="6" /><text x="482" y="65">select</text></g>
+            <g class="box"><rect x="544" y="34" width="92" height="52" rx="6" /><text x="590" y="65">YAML</text></g>
+            <g class="arrows">
+              <path d="M96 60h16M204 60h16M312 60h16M420 60h16M528 60h16" />
+            </g>
+            <text class="note" x="158" y="24">rules + coreference</text>
+            <text class="note" x="374" y="24">PageRank × affinity</text>
+            <text class="note" x="482" y="104">under the token budget</text>
+            <text class="note" x="590" y="104">+ not_found, disputed</text>
+          </svg>
+        </figure>
+        <ol>
+          <li>
+            <strong>Extract.</strong> A rule-based extractor reads every document: a verb lexicon per relation
+            (active, passive and apposition forms), an alias table built from first mentions, and pronouns resolved by
+            recency with gender agreement. <span id="extraction-numbers"></span>
+          </li>
+          <li>
+            <strong>Graph.</strong> Each statement becomes a fact node with its relation, date, source document and
+            sentence, and a token cost: the length of its YAML line divided by four, the one estimator used everywhere.
+          </li>
+          <li>
+            <strong>Score.</strong> A fact's prize is personalised PageRank from the question's entities (teleport
+            0.15), times the affinity between the question's cue words and the fact's relation, times recency for
+            questions about a year. The walk itself is relation-biased: from an entity it steps into a fact in
+            proportion to that affinity, so mass follows the path the question describes.
+          </li>
+          <li>
+            <strong>Select.</strong> Four selectors spend the budget: top-k by prize, PageRank above a threshold, a
+            knapsack (greedy by prize per token with a connectivity bonus, improved by swaps) and a prize-collecting
+            Steiner tree in the Goemans–Williamson style. None ever exceeds the budget.
+          </li>
+          <li>
+            <strong>Serialise.</strong> Facts are grouped by entity in a stable order, each with
+            <code>src: d17.s3</code> for citation, followed by the <code>not_found</code> and
+            <code>disputed</code> blocks.
+          </li>
+        </ol>
+      </section>
+
+      <section id="results" aria-labelledby="results-title">
+        <h2 id="results-title">Results</h2>
+        <div id="results-body" data-testid="results"><p>Loading results…</p></div>
+      </section>
+
+      <section id="prior-art" aria-labelledby="prior-title">
+        <h2 id="prior-title">Prior art and what is different</h2>
+        <p>
+          <strong>Novelty status:</strong> close prior art exists; GraphDiet builds on it, and what is new is the
+          combination: budgeted subgraph selection plus explicit negative and disputed context, measured on one
+          shared benchmark format.
+        </p>
+        <ul class="refs">
+          <li>
+            <a href="https://arxiv.org/abs/2402.07630">G-Retriever</a> (NeurIPS 2024) formulates graph retrieval as a
+            prize-collecting Steiner tree. The PCST selector here is G-Retriever's idea, re-implemented with a strict
+            token budget and reported as a baseline.
+          </li>
+          <li>
+            <a href="https://arxiv.org/abs/2404.16130">Microsoft GraphRAG</a> builds a graph and community summaries
+            from documents for retrieval.
+          </li>
+          <li>
+            <a href="https://arxiv.org/abs/2310.05736">LLMLingua</a> compresses prompts token by token under a budget.
+          </li>
+          <li>
+            <a href="https://arxiv.org/abs/2411.06037">Sufficient context</a> analyses when retrieved context is enough
+            to answer, and when models should abstain.
+          </li>
+          <li>
+            Cache-aware context ordering:
+            <a href="https://arxiv.org/abs/2404.12457">RAGCache</a>,
+            <a href="https://tantansir.github.io/assets/RAGCACHE++.pdf">RAGCache++</a>,
+            <a href="https://arxiv.org/abs/2606.19667">CacheWeaver</a>,
+            <a href="https://arxiv.org/abs/2511.03475">RAGBoost</a> and
+            <a href="https://arxiv.org/abs/2609.13692">Prefix Sharing Is a Sorting Problem</a>.
+          </li>
+          <li>
+            Conflict-aware and contradiction-detecting retrieval:
+            <a href="https://aclanthology.org/2024.emnlp-main.486/">Knowledge Conflicts for LLMs: A Survey</a>,
+            <a href="https://arxiv.org/abs/2506.08500">the CONFLICTS benchmark</a> and
+            <a href="https://arxiv.org/abs/2507.21544">MAGIC</a>.
+          </li>
+        </ul>
+        <p>
+          <strong>What is ours:</strong> negative context. Retrieval tells a model what is known, never what was
+          searched for and is absent. GraphDiet appends a short, deterministic <code>not_found</code> list of every
+          (entity, relation) slot the question implies for which the graph holds no fact, and a
+          <code>disputed</code> block when sources disagree.
+        </p>
+      </section>
+
+      <section id="limits" aria-labelledby="limits-title">
+        <h2 id="limits-title">Honest limits</h2>
+        <ul>
+          <li>
+            The evaluation world is synthetic and written by the same project as the extractor, so extraction is
+            easier than on real text. The numbers measure selection, not open-domain reading.
+          </li>
+          <li>
+            Recall of gold support facts is a proxy: no language model answers the questions here, so the page makes
+            no claim about end-to-end answer accuracy.
+          </li>
+          <li>
+            The absence block relies on cue-to-slot rules that match the benchmark's question templates; free-form
+            questions outside those rules get no absence block.
+          </li>
+          <li>Hyperparameters were tuned on a separate world (seed 2); results are reported on seed 1 only.</li>
+          <li>Where a baseline wins, the results above and the README say so.</li>
+        </ul>
+      </section>
+
+      <section id="privacy" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Privacy</h2>
+        <p>
+          This page is static. It sets no cookies, loads nothing from third parties and sends nothing back: the figure
+          runs on precomputed data in your browser. GraphDiet itself runs locally on your own documents.
+        </p>
+      </section>
+
+      <section id="reproduce" aria-labelledby="reproduce-title">
+        <h2 id="reproduce-title">Reproduce</h2>
+        <pre><code>git clone https://github.com/sharkkyyy10/graphdiet && cd graphdiet
+bash scripts/setup.sh
+.venv/bin/graphdiet world --seed 1 --out data/world/
+.venv/bin/graphdiet build data/world/docs/ --out data/graph.pkl
+.venv/bin/graphdiet ask data/graph.pkl "Who founded the company that acquired Brightline?" --budget 256 --method pcst
+.venv/bin/graphdiet bench --full --out results/mbb.json
+.venv/bin/graphdiet demo --out site/public/data/demo-graph.json</code></pre>
+      </section>
+
+      <section id="cite" aria-labelledby="cite-title">
+        <h2 id="cite-title">Cite</h2>
+        <pre><code>@software{graphdiet,
+  author  = {sharkkyyy10},
+  title   = {GraphDiet: context selection as an optimisation problem},
+  year    = {2026},
+  version = {0.1.0},
+  url     = {https://github.com/sharkkyyy10/graphdiet}
+}</code></pre>
+        <p>Machine-readable metadata: <a href="https://github.com/sharkkyyy10/graphdiet/blob/main/CITATION.cff">CITATION.cff</a>.</p>
       </section>
     </main>
+    <footer>
+      <p>
+        Part of the Meaning Budget programme ·
+        <a href="https://github.com/sharkkyyy10/graphdiet">GraphDiet source</a> ·
+        <a href="https://github.com/sharkkyyy10?tab=repositories">sibling repositories</a>
+      </p>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
