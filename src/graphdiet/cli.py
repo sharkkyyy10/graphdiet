@@ -8,10 +8,26 @@ from typing import Annotated
 import typer
 
 from graphdiet import mbb
+from graphdiet.world import WorldConfig, fact_counts, generate, question_counts
 
 app = typer.Typer(
     add_completion=False, no_args_is_help=True, help="Feed the model the subgraph, not the library."
 )
+
+
+@app.command()
+def world(
+    out: Annotated[Path, typer.Option(help="Output folder for docs/ and world.json.")] = Path("data/world"),
+    seed: Annotated[int, typer.Option(help="World seed.")] = 1,
+    quick: Annotated[bool, typer.Option("--quick", help="Quarter-size world for CI.")] = False,
+) -> None:
+    """Generate the synthetic evaluation world (documents plus exact ground truth)."""
+    cfg = WorldConfig.quick(seed) if quick else WorldConfig(seed=seed)
+    w = generate(cfg)
+    w.save(out)
+    typer.echo(f"{len(w.entities)} entities, {len(w.facts)} facts, {len(w.docs)} docs -> {out}")
+    typer.echo(f"relations: {fact_counts(w)}")
+    typer.echo(f"questions: {question_counts(w)}")
 
 
 @app.command()
