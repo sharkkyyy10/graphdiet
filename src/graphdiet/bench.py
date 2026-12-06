@@ -16,18 +16,22 @@ from pathlib import Path
 from typing import Any
 
 from graphdiet import mbb
+from graphdiet.absence import find_absent
+from graphdiet.context import assemble
 from graphdiet.extract import build_alias_table, extract, read_docs
 from graphdiet.extract import evaluate as evaluate_extraction
 from graphdiet.graph import KnowledgeGraph
 from graphdiet.score import Problem, Scorer
 from graphdiet.select import select
-from graphdiet.serialize import tokens
-from graphdiet.world import Question, World, WorldConfig, generate
+from graphdiet.serialize import render_absence, tokens
+from graphdiet.world import SLOTS, Question, World, WorldConfig, generate
 
 BUDGETS = (64, 128, 256, 512, 1024, 2048)
 SEED = 1
 
 #: (MBB run name, selector, relation-biased walk)
+OURS = "graphdiet:knapsack"
+OURS_METHOD = "knapsack"
 RUNS: tuple[tuple[str, str, bool], ...] = (
     ("graphdiet:knapsack", "knapsack", True),
     ("baseline:pcst_gretriever", "pcst", True),
@@ -74,35 +78,119 @@ def full_document_tokens(setup: Setup, q: Question) -> int:
 Progress = Callable[[str], None]
 
 
+def true_slots(world: World) -> dict[tuple[str, str], set[tuple[str, str, str]]]:
+    """Slots the world truly fills (stale claims excluded), mapped to the keys of the facts filling them."""
+    held: dict[tuple[str, str], set[tuple[str, str, str]]] = defaultdict(set)
+    for f in world.true_facts():
+        for slot, (rel, side) in SLOTS.items():
+            if f.rel == rel:
+                held[(f.subj if side == "subj" else f.obj, slot)].add(f.key)
+    return dict(held)
+
+
+def _points(
+    values: dict[int, list[float]], seed: int, extra: dict[str, dict[int, float]] | None = None
+) -> list[Any]:
+    points = []
+    for bi, budget in enumerate(BUDGETS):
+        pt = mbb.bootstrap_point(budget, values[budget], seed=seed + bi)
+        for name, per_budget in (extra or {}).items():
+            pt[name] = round(per_budget[budget], 4)
+        points.append(pt)
+    return points
+
+
 def run(cfg: WorldConfig, command: str, progress: Progress | None = None) -> dict[str, Any]:
     say = progress or (lambda _: None)
     t0 = time.time()
     setup = prepare(cfg)
-    say(f"world + extraction: {len(setup.kg.facts)} facts in {time.time() - t0:.1f}s")
-    questions = [q for q in setup.world.questions if q.answerable]
+    kg, world = setup.kg, setup.world
+    say(f"world + extraction: {len(kg.facts)} facts in {time.time() - t0:.1f}s")
+    held = true_slots(world)
+    answerable = [q for q in world.questions if q.answerable]
+    unanswerable = [q for q in world.questions if not q.answerable]
     recall: dict[str, dict[int, list[float]]] = defaultdict(lambda: defaultdict(list))
     exact: dict[str, dict[int, list[float]]] = defaultdict(lambda: defaultdict(list))
     by_kind: dict[str, dict[int, dict[str, list[float]]]] = defaultdict(
         lambda: defaultdict(lambda: defaultdict(list))
     )
-    for qi, q in enumerate(questions):
+    false_abs: dict[int, list[float]] = defaultdict(list)
+    graph_keys = {f.key for f in kg.facts}
+    false_slots: set[tuple[str, str]] = set()
+    block_tokens: list[int] = []
+    for qi, q in enumerate(answerable):
         problems: dict[bool, Problem] = {b: setup.scorer.score(q.text, biased=b) for b in (True, False)}
+        absent = find_absent(kg, q.text)
         for name, method, biased in RUNS:
             for budget in BUDGETS:
-                r = support_recall(setup, q, select(method, problems[biased], setup.kg, budget))
+                if name == OURS:
+                    ctx = assemble(kg, problems[biased], method, budget, absent)
+                    ids = ctx.facts
+                    wrong = [(e, sl) for e, sl in (x.rsplit(".", 1) for x in ctx.absent) if (e, sl) in held]
+                    false_slots.update(wrong)
+                    false_abs[budget].append(1.0 if wrong else 0.0)
+                else:
+                    ids = select(method, problems[biased], kg, budget)
+                r = support_recall(setup, q, ids)
                 recall[name][budget].append(r)
                 exact[name][budget].append(1.0 if r == 1.0 else 0.0)
                 by_kind[name][budget][q.kind].append(r)
         if (qi + 1) % 250 == 0:
-            say(f"{qi + 1}/{len(questions)} questions, {time.time() - t0:.0f}s")
+            say(f"{qi + 1}/{len(answerable)} answerable questions, {time.time() - t0:.0f}s")
+    support: dict[int, list[float]] = defaultdict(list)
+    implicit: dict[int, list[float]] = defaultdict(list)
+    for q in unanswerable:
+        problem = setup.scorer.score(q.text)
+        absent = find_absent(kg, q.text)
+        block_tokens.append(tokens(render_absence(absent)))
+        entity, slot = q.absent[0].rsplit(".", 1)
+        rel, side = SLOTS[slot]
+        for budget in BUDGETS:
+            ctx = assemble(kg, problem, OURS_METHOD, budget, absent)
+            support[budget].append(1.0 if q.absent[0] in ctx.absent else 0.0)
+            filled = any(
+                kg.facts[i].rel == rel and (kg.facts[i].subj if side == "subj" else kg.facts[i].obj) == entity
+                for i in select(OURS_METHOD, problem, kg, budget)
+            )
+            implicit[budget].append(0.0 if filled else 1.0)
+    say(f"unanswerable questions done, {time.time() - t0:.0f}s")
+
     runs = []
     for ri, (name, _, _) in enumerate(RUNS):
-        points = []
-        for bi, budget in enumerate(BUDGETS):
-            pt = mbb.bootstrap_point(budget, recall[name][budget], seed=SEED * 10_000 + ri * 100 + bi)
-            pt["exact_support"] = round(statistics.fmean(exact[name][budget]), 4)
-            points.append(pt)
-        runs.append({"method": name, "points": points})
+        ex = {"exact_support": {b: statistics.fmean(exact[name][b]) for b in BUDGETS}}
+        runs.append({"method": name, "points": _points(recall[name], SEED * 10_000 + ri * 100, ex)})
+    ours_false = {b: statistics.fmean(false_abs[b]) for b in BUDGETS}
+    implicit_false = {b: 1.0 - statistics.fmean(exact["baseline:topk"][b]) for b in BUDGETS}
+    abstention = {
+        "task": "unanswerable_abstention_support",
+        "title": "Negative context on unanswerable questions",
+        "description": (
+            f"Share of the {len(unanswerable)} unanswerable questions whose context names the missing "
+            "slot in not_found. The baseline counts a slot as signalled whenever the context merely lacks "
+            "a fact for it; on answerable questions that same signal fires whenever a gold fact is "
+            "missing (its false-absence rate), which is why silence is not evidence of absence."
+        ),
+        "quality_metric": "abstention_support",
+        "y_label": "Abstention support",
+        "budget_unit": "tokens",
+        "runs": [
+            {
+                "method": "graphdiet:knapsack+absence",
+                "points": _points(support, SEED * 20_000, {"false_absence_rate": ours_false}),
+            },
+            {
+                "method": "baseline:implicit_absence",
+                "points": _points(implicit, SEED * 20_000 + 100, {"false_absence_rate": implicit_false}),
+            },
+        ],
+        "absence_block_tokens_median": statistics.median(block_tokens),
+        "false_absence_slots": len(false_slots),
+        "false_absence_slots_missed_by_extraction": sum(
+            1 for slot in false_slots if not (held[slot] & graph_keys)
+        ),
+        "n_unanswerable": len(unanswerable),
+        "n_answerable": len(answerable),
+    }
     breakdown = {
         name: {
             str(b): {k: round(statistics.fmean(v), 4) for k, v in sorted(by_kind[name][b].items())}
@@ -110,9 +198,9 @@ def run(cfg: WorldConfig, command: str, progress: Progress | None = None) -> dic
         }
         for name, _, _ in RUNS
     }
-    full_docs = [full_document_tokens(setup, q) for q in questions]
+    full_docs = [full_document_tokens(setup, q) for q in answerable]
     extra = {
-        "questions": {"answerable": len(questions), "total": len(setup.world.questions)},
+        "questions": {"answerable": len(answerable), "total": len(world.questions)},
         "breakdown_by_kind": breakdown,
         "extraction": setup.extraction,
         "reference": {
@@ -120,7 +208,8 @@ def run(cfg: WorldConfig, command: str, progress: Progress | None = None) -> dic
             "full_documents_tokens_mean": round(statistics.fmean(full_docs), 1),
             "corpus_tokens": sum(setup.doc_tokens.values()),
         },
-        "world": {"entities": len(setup.world.entities), "facts": len(setup.world.facts), "seed": cfg.seed},
+        "world": {"entities": len(world.entities), "facts": len(world.facts), "seed": cfg.seed},
+        "tasks": [abstention],
     }
     say(f"done in {time.time() - t0:.0f}s")
     return mbb.document(

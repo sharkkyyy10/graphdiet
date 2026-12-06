@@ -11,41 +11,41 @@
       "points": [
         {
           "budget": 64,
-          "quality": 0.857,
-          "ci_low": 0.8429,
-          "ci_high": 0.8726,
+          "quality": 0.8551,
+          "ci_low": 0.841,
+          "ci_high": 0.8704,
           "n": 1500,
-          "exact_support": 0.7633
+          "exact_support": 0.7627
         },
         {
           "budget": 128,
-          "quality": 0.9228,
-          "ci_low": 0.9113,
-          "ci_high": 0.9347,
+          "quality": 0.9226,
+          "ci_low": 0.9112,
+          "ci_high": 0.9346,
           "n": 1500,
-          "exact_support": 0.8753
+          "exact_support": 0.876
         },
         {
           "budget": 256,
-          "quality": 0.9436,
-          "ci_low": 0.9328,
-          "ci_high": 0.9538,
+          "quality": 0.9438,
+          "ci_low": 0.9331,
+          "ci_high": 0.954,
           "n": 1500,
-          "exact_support": 0.9167
+          "exact_support": 0.9173
         },
         {
           "budget": 512,
-          "quality": 0.9482,
-          "ci_low": 0.9383,
-          "ci_high": 0.9577,
+          "quality": 0.948,
+          "ci_low": 0.9381,
+          "ci_high": 0.9576,
           "n": 1500,
           "exact_support": 0.9273
         },
         {
           "budget": 1024,
-          "quality": 0.9527,
-          "ci_low": 0.9424,
-          "ci_high": 0.9616,
+          "quality": 0.9526,
+          "ci_low": 0.9426,
+          "ci_high": 0.9618,
           "n": 1500,
           "exact_support": 0.9327
         },
@@ -286,36 +286,36 @@
     "graphdiet:knapsack": {
       "64": {
         "1hop": 0.9307,
-        "2hop": 0.836,
-        "3hop": 0.6178,
+        "2hop": 0.8347,
+        "3hop": 0.6074,
         "comparison": 0.88,
         "temporal": 0.9533
       },
       "128": {
         "1hop": 0.9387,
         "2hop": 0.9147,
-        "3hop": 0.8341,
+        "3hop": 0.8326,
         "comparison": 0.9333,
         "temporal": 0.9717
       },
       "256": {
         "1hop": 0.9387,
         "2hop": 0.9347,
-        "3hop": 0.9037,
+        "3hop": 0.9052,
         "comparison": 0.9689,
         "temporal": 0.9717
       },
       "512": {
         "1hop": 0.9387,
         "2hop": 0.9373,
-        "3hop": 0.9304,
+        "3hop": 0.9289,
         "comparison": 0.9689,
         "temporal": 0.9717
       },
       "1024": {
         "1hop": 0.9387,
-        "2hop": 0.9453,
-        "3hop": 0.9467,
+        "2hop": 0.944,
+        "3hop": 0.9481,
         "comparison": 0.9689,
         "temporal": 0.9717
       },
@@ -521,5 +521,128 @@
     "entities": 3000,
     "facts": 11598,
     "seed": 1
-  }
+  },
+  "tasks": [
+    {
+      "task": "unanswerable_abstention_support",
+      "title": "Negative context on unanswerable questions",
+      "description": "Share of the 500 unanswerable questions whose context names the missing slot in not_found. The baseline counts a slot as signalled whenever the context merely lacks a fact for it; on answerable questions that same signal fires whenever a gold fact is missing (its false-absence rate), which is why silence is not evidence of absence.",
+      "quality_metric": "abstention_support",
+      "y_label": "Abstention support",
+      "budget_unit": "tokens",
+      "runs": [
+        {
+          "method": "graphdiet:knapsack+absence",
+          "points": [
+            {
+              "budget": 64,
+              "quality": 0.978,
+              "ci_low": 0.964,
+              "ci_high": 0.99,
+              "n": 500,
+              "false_absence_rate": 0.054
+            },
+            {
+              "budget": 128,
+              "quality": 0.978,
+              "ci_low": 0.964,
+              "ci_high": 0.99,
+              "n": 500,
+              "false_absence_rate": 0.054
+            },
+            {
+              "budget": 256,
+              "quality": 0.978,
+              "ci_low": 0.964,
+              "ci_high": 0.99,
+              "n": 500,
+              "false_absence_rate": 0.054
+            },
+            {
+              "budget": 512,
+              "quality": 0.978,
+              "ci_low": 0.964,
+              "ci_high": 0.99,
+              "n": 500,
+              "false_absence_rate": 0.054
+            },
+            {
+              "budget": 1024,
+              "quality": 0.978,
+              "ci_low": 0.964,
+              "ci_high": 0.99,
+              "n": 500,
+              "false_absence_rate": 0.054
+            },
+            {
+              "budget": 2048,
+              "quality": 0.978,
+              "ci_low": 0.964,
+              "ci_high": 0.99,
+              "n": 500,
+              "false_absence_rate": 0.054
+            }
+          ]
+        },
+        {
+          "method": "baseline:implicit_absence",
+          "points": [
+            {
+              "budget": 64,
+              "quality": 0.988,
+              "ci_low": 0.978,
+              "ci_high": 0.996,
+              "n": 500,
+              "false_absence_rate": 0.256
+            },
+            {
+              "budget": 128,
+              "quality": 0.988,
+              "ci_low": 0.976,
+              "ci_high": 0.996,
+              "n": 500,
+              "false_absence_rate": 0.1287
+            },
+            {
+              "budget": 256,
+              "quality": 0.988,
+              "ci_low": 0.976,
+              "ci_high": 0.996,
+              "n": 500,
+              "false_absence_rate": 0.084
+            },
+            {
+              "budget": 512,
+              "quality": 0.988,
+              "ci_low": 0.978,
+              "ci_high": 0.996,
+              "n": 500,
+              "false_absence_rate": 0.0773
+            },
+            {
+              "budget": 1024,
+              "quality": 0.988,
+              "ci_low": 0.976,
+              "ci_high": 0.996,
+              "n": 500,
+              "false_absence_rate": 0.0673
+            },
+            {
+              "budget": 2048,
+              "quality": 0.988,
+              "ci_low": 0.978,
+              "ci_high": 0.996,
+              "n": 500,
+              "false_absence_rate": 0.066
+            }
+          ]
+        }
+      ],
+      "absence_block_tokens_median": 11.0,
+      "false_absence_slots": 57,
+      "false_absence_slots_missed_by_extraction": 57,
+      "n_unanswerable": 500,
+      "n_answerable": 1500
+    }
+  ]
 }

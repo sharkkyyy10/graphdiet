@@ -379,25 +379,35 @@ def pcst(p: Problem, kg: KnowledgeGraph, budget: int, lam: float | None = None) 
 
 
 def _fill_connected(chosen: list[int], p: Problem, kg: KnowledgeGraph, budget: int) -> list[int]:
-    """Spend leftover budget on the best facts that touch the selection, keeping it in one piece."""
+    """Spend leftover budget on the best facts that touch the selection, keeping it in one piece.
+
+    Greedy by prize per token over a lazy max-heap: a fact that does not fit now never fits later.
+    """
+    import heapq
+
     out = list(chosen)
     used = total_cost(p, out)
-    frontier = {e for i in out for e in _ends(kg, i)} or set(p.seeds[:1])
     taken = set(out)
-    while True:
-        cands = [
-            j
-            for e in frontier
-            for j in kg.by_entity.get(e, [])
-            if j not in taken and p.prize[j] > 0 and used + int(p.cost[j]) <= budget
-        ]
-        if not cands:
-            return out
-        j = max(cands, key=lambda j: (float(p.prize[j]) / int(p.cost[j]), -j))
+    seen_entities: set[str] = set()
+    heap: list[tuple[float, int]] = []
+
+    def expand(entities: set[str]) -> None:
+        for e in entities - seen_entities:
+            seen_entities.add(e)
+            for j in kg.by_entity.get(e, []):
+                if j not in taken and p.prize[j] > 0:
+                    heapq.heappush(heap, (-float(p.prize[j]) / int(p.cost[j]), j))
+
+    expand({e for i in out for e in _ends(kg, i)} or set(p.seeds[:1]))
+    while heap:
+        _, j = heapq.heappop(heap)
+        if j in taken or used + int(p.cost[j]) > budget:
+            continue
         out.append(j)
         taken.add(j)
         used += int(p.cost[j])
-        frontier |= set(_ends(kg, j))
+        expand(set(_ends(kg, j)))
+    return out
 
 
 SELECTORS: dict[str, Callable[[Problem, KnowledgeGraph, int], list[int]]] = {

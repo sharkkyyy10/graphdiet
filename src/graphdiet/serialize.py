@@ -10,6 +10,7 @@ Every fact carries ``src`` (document and sentence id), so answers can cite their
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 from collections import defaultdict
@@ -46,7 +47,11 @@ def scalar(value: object) -> str:
         return json.dumps(value)
     if isinstance(value, int):
         return str(value)
-    s = str(value)
+    return _scalar_str(str(value))
+
+
+@functools.lru_cache(maxsize=65_536)
+def _scalar_str(s: str) -> str:
     if s and not (set(s) & _UNSAFE) and s == s.strip():
         try:
             if yaml.safe_load(s) == s:

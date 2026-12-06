@@ -65,6 +65,16 @@ test("the YAML shown matches the token count computed by the Python serialiser",
   }
 });
 
+test("an unanswerable question shows what is not found", async ({ page }) => {
+  await ready(page);
+  const select = page.getByTestId("question");
+  const options = await select.locator("option").allTextContents();
+  const index = options.findIndex((o) => o.startsWith("unanswerable"));
+  expect(index).toBeGreaterThanOrEqual(0);
+  await select.selectOption({ index });
+  await expect(page.getByTestId("yaml")).toContainText("not_found: [");
+});
+
 test("results chart is drawn from mbb.json", async ({ page }) => {
   await ready(page);
   await expect(
