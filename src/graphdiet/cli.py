@@ -113,6 +113,18 @@ def demo(
 
 
 @app.command()
+def report(
+    readme: Annotated[Path, typer.Option(help="README to update.")] = Path("README.md"),
+    results: Annotated[Path, typer.Option(help="MBB result file.")] = Path("results/mbb.json"),
+) -> None:
+    """Rewrite the README's results block from the committed result file."""
+    from graphdiet.report import update_readme
+
+    changed = update_readme(readme, results)
+    typer.echo(f"{readme}: {'updated' if changed else 'already up to date'}")
+
+
+@app.command()
 def version() -> None:
     """Print the package version."""
     from graphdiet import __version__
