@@ -67,11 +67,11 @@ class FactView:
     src: str
 
 
-def _anchor(f: FactView) -> str:
+def anchor_of(f: FactView) -> str:
     return f.subj if REL_VIEW[f.rel][0] == "subj" else f.obj
 
 
-def _body(f: FactView) -> str:
+def fact_body(f: FactView) -> str:
     fields = []
     for attr, name in REL_VIEW[f.rel][2]:
         v = getattr(f, attr)
@@ -81,13 +81,14 @@ def _body(f: FactView) -> str:
     return "{" + ", ".join(fields) + "}"
 
 
-def _sort_key(f: FactView) -> tuple[str, str, int, str]:
-    return (REL_VIEW[f.rel][1], f.subj if REL_VIEW[f.rel][0] == "obj" else f.obj, f.date or 0, f.src)
+def _sort_key(f: FactView) -> tuple[str, str]:
+    """Within an entity: by YAML key, then by the rendered body (mirrored exactly by the site)."""
+    return (REL_VIEW[f.rel][1], fact_body(f))
 
 
 def fact_yaml(f: FactView) -> str:
     """A fact on its own, with its entity header. Its token count is the fact's cost."""
-    return f"{scalar(_anchor(f))}:\n  {REL_VIEW[f.rel][1]}: {_body(f)}\n"
+    return f"{scalar(anchor_of(f))}:\n  {REL_VIEW[f.rel][1]}: {fact_body(f)}\n"
 
 
 def fact_cost(f: FactView) -> int:
@@ -98,7 +99,7 @@ def render_facts(facts: Iterable[FactView]) -> str:
     """Group facts by entity in a stable order. Never longer than the facts rendered one by one."""
     grouped: dict[str, list[FactView]] = defaultdict(list)
     for f in facts:
-        grouped[_anchor(f)].append(f)
+        grouped[anchor_of(f)].append(f)
     lines: list[str] = []
     for ent in sorted(grouped):
         lines.append(f"{scalar(ent)}:")
@@ -108,10 +109,10 @@ def render_facts(facts: Iterable[FactView]) -> str:
         for key in sorted(by_key):
             items = by_key[key]
             if len(items) == 1:
-                lines.append(f"  {key}: {_body(items[0])}")
+                lines.append(f"  {key}: {fact_body(items[0])}")
             else:
                 lines.append(f"  {key}:")
-                lines.extend(f"  - {_body(f)}" for f in items)
+                lines.extend(f"  - {fact_body(f)}" for f in items)
     return "\n".join(lines) + "\n" if lines else ""
 
 

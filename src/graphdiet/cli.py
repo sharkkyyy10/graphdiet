@@ -55,31 +55,57 @@ def build(
 @app.command()
 def bench(
     out: Annotated[Path, typer.Option(help="Where to write the MBB result file.")] = Path("results/mbb.json"),
-    quick: Annotated[bool, typer.Option("--quick", help="Small configuration for CI.")] = False,
-    full: Annotated[bool, typer.Option("--full", help="Full configuration for committed results.")] = False,
+    quick: Annotated[
+        bool, typer.Option("--quick", help="Quarter-size world for CI (under 2 minutes).")
+    ] = False,
+    full: Annotated[bool, typer.Option("--full", help="Full world; produces the committed results.")] = False,
+    seed: Annotated[int, typer.Option(help="World seed (results are reported on seed 1).")] = 1,
 ) -> None:
     """Run the benchmark and write an MBB result file."""
+    from graphdiet import bench as bench_mod
+
     if quick == full:
         raise typer.BadParameter("pass exactly one of --quick or --full")
     flag = "--quick" if quick else "--full"
-    # Bootstrap fixture (phase P0): a hand-made six-fact case, replaced by the real benchmark in P4.
-    gold = [1.0, 0.0, 1.0, 0.0, 1.0, 0.0]
-    runs = []
-    for method, take in (("bootstrap:all", 6), ("baseline:first_half", 3)):
-        points = [
-            mbb.bootstrap_point(b, [gold[i] for i in range(min(take, b // 32))] or [0.0], 1)
-            for b in (64, 128, 256)
-        ]
-        runs.append({"method": method, "points": points})
-    doc = mbb.document(
-        task="bootstrap_fixture",
-        quality_metric="fixture_support",
-        runs=runs,
-        seed=1,
-        command=f"graphdiet bench {flag} --out {out.as_posix()}",
-    )
+    cfg = WorldConfig.quick(seed) if quick else WorldConfig(seed=seed)
+    seed_arg = "" if seed == 1 else f" --seed {seed}"
+    command = f"graphdiet bench {flag}{seed_arg} --out {out.as_posix()}"
+    doc = bench_mod.run(cfg, command, progress=lambda m: typer.echo(m, err=True))
     mbb.write(doc, out)
     typer.echo(f"wrote {out}")
+
+
+@app.command()
+def ask(
+    graph: Annotated[Path, typer.Argument(help="Graph built by `graphdiet build`.")],
+    question: Annotated[str, typer.Argument(help="The question.")],
+    budget: Annotated[int, typer.Option(help="Token budget for the context.")] = 256,
+    method: Annotated[str, typer.Option(help="topk, ppr_threshold, knapsack or pcst.")] = "knapsack",
+) -> None:
+    """Print the evidence subgraph for a question as compact YAML."""
+    from graphdiet.context import make_context
+    from graphdiet.score import Scorer
+
+    kg = KnowledgeGraph.load(graph)
+    ctx = make_context(Scorer(kg), kg, question, method, budget)
+    typer.echo(ctx.yaml, nl=False)
+    typer.echo(f"# {ctx.tokens}/{budget} tokens, {len(ctx.facts)} facts, method {method}", err=True)
+
+
+@app.command()
+def demo(
+    out: Annotated[Path, typer.Option(help="Where to write the figure data.")] = Path(
+        "site/public/data/demo-graph.json"
+    ),
+    seed: Annotated[int, typer.Option(help="World seed.")] = 1,
+) -> None:
+    """Write the site's figure data: a laid-out subgraph and 12 showcase questions."""
+    from graphdiet import demo as demo_mod
+
+    data = demo_mod.write(WorldConfig(seed=seed), out)
+    typer.echo(
+        f"{len(data['nodes'])} nodes, {len(data['edges'])} edges, {len(data['questions'])} questions -> {out}"
+    )
 
 
 @app.command()
