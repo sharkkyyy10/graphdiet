@@ -159,6 +159,12 @@ for _ in $(seq 1 15); do
 done
 [[ "$ok" == 1 ]] || die "home page did not come up at $URL"
 curl -fsS "$URL/healthz" | grep -qx "ok" || die "/healthz failed"
+hdr=0
+for _ in $(seq 1 15); do
+  if curl -fsSI "$URL/" | grep -i "^x-frame-options: DENY" >/dev/null; then hdr=1; break; fi
+  sleep 3
+done
+[[ "$hdr" == 1 ]] || die "home page is missing the frame-blocking header"
 curl -fsS -H "Sec-Fetch-Mode: navigate" -H "Accept: text/html" "$URL/__spa/route/check" | grep "<title>$DISPLAY_NAME" >/dev/null \
   || die "SPA route fallback failed"
 for p in $SMOKE_PATHS; do
